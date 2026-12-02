@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : d; };
-const FPS = 30, DURATION = 28, TOTAL = FPS * DURATION;
+const FPS = 30;
 const url = pathToFileURL(path.join(here, 'index.html')).href + '?render=1';
 
 const browser = await chromium.launch({ args: ['--force-device-scale-factor=1', '--disable-gpu-vsync'] });
@@ -44,6 +44,9 @@ if (stills) {
 
 const out = path.resolve(arg('out', path.join(here, '../../media/videos/liftme-one-combi-to-a-depot.mp4')));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
+const probe = await openPage();
+const DURATION = await probe.evaluate(() => window.T_END), TOTAL = Math.round(FPS * DURATION);
+await probe.context().close();
 const workers = Math.max(1, Math.min(os.cpus().length, 4));
 console.log(`rendering ${TOTAL} frames with ${workers} workers -> ${tmp}`);
 

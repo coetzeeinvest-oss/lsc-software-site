@@ -139,7 +139,7 @@ body {
 .url u { width: 3px; height: 30px; background: var(--navy); display: inline-block; margin-left: -8px; text-decoration: none; }
 .url .dom { color: var(--text-3); font-weight: 600; }
 .br-body { position: absolute; left: 0; right: 0; top: 80px; bottom: 0; background: #FDFCF8; }
-.p-left { position: absolute; left: 44px; top: 40px; width: 480px; }
+.p-left { position: absolute; left: 44px; top: 58px; width: 480px; }
 .p-id { display: flex; align-items: center; gap: 22px; }
 .logo-slot { position: relative; width: 108px; height: 108px; flex: none; }
 .ph { position: absolute; inset: 0; border-radius: 50%; border: 3.5px dashed #B9C0D6; display: grid; place-items: center; color: #B9C0D6; font-weight: 800; font-size: 40px; }
@@ -150,7 +150,7 @@ body {
 .sw { display: flex; gap: 14px; margin-top: 34px; margin-left: 6px; align-items: center; }
 .sw i { width: 34px; height: 34px; border-radius: 50%; display: block; position: relative; }
 .sw i.sel::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--navy-700); }
-.p-btns { display: flex; gap: 14px; margin-top: 30px; }
+.p-btns { display: flex; gap: 14px; margin-top: 44px; }
 .pb { height: 62px; padding: 0 28px; border-radius: 999px; display: inline-flex; align-items: center; font-weight: 800; font-size: 26px; white-space: nowrap; }
 .pb.acc { background: var(--acc); color: var(--acc-ink); }
 .pb.out { border: 3px solid var(--navy-700); color: var(--navy-700); }
@@ -236,6 +236,26 @@ body {
   background: rgba(3, 4, 94, .82); border: 6px solid #fff; box-shadow: 0 10px 26px rgba(0, 0, 40, .45); }
 #tapR { position: absolute; left: 0; top: 0; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; z-index: 29; opacity: 0; border: 5px solid var(--amber); }
 
+
+/* Move 1, beat B: example operator brands */
+#caps { position: absolute; left: 0; right: 0; top: 646px; display: flex; justify-content: center; gap: 14px; }
+.cap { display: inline-flex; align-items: center; gap: 10px; height: 58px; padding: 0 24px 0 18px; border-radius: 999px; white-space: nowrap;
+  background: rgba(255, 255, 255, .1); border: 2.5px solid rgba(251, 176, 45, .75); color: #fff; font-weight: 800; font-size: 28px; letter-spacing: -.01em; }
+.cap svg { width: 30px; height: 30px; color: var(--amber); }
+.bcard { position: absolute; top: 748px; width: 290px; height: 372px; background: #fff; border-radius: 30px; overflow: hidden; color: var(--text);
+  box-shadow: 0 34px 60px -28px rgba(0, 0, 40, .75), 0 0 0 1px rgba(255, 255, 255, .5); }
+.bc-tile { position: relative; height: 156px; }
+.bc-tile svg { display: block; }
+.bc-id { position: absolute; left: 18px; top: 174px; display: flex; align-items: center; gap: 12px; }
+.bc-emb { display: block; flex: none; }
+.bc-nm b { display: block; font-size: 29px; font-weight: 800; letter-spacing: -.02em; color: var(--navy-700); line-height: 1.05; }
+.bc-nm small { display: block; margin-top: 3px; font-size: 21px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.bc-url { position: absolute; left: 16px; right: 16px; top: 254px; height: 44px; border-radius: 999px; background: #F1F2F8; display: flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 18.5px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.bc-url svg { width: 18px; height: 18px; color: var(--text-3); flex: none; }
+.bc-btn { position: absolute; left: 16px; right: 16px; top: 308px; height: 50px; border-radius: 999px; background: var(--bacc); color: var(--bink);
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; }
+
 /* stage */
 #stage { position: absolute; left: 0; top: 1160px; width: 1080px; height: 420px; z-index: 10; overflow: visible; }
 #stage svg { position: absolute; left: 0; top: 0; overflow: visible; }
@@ -284,7 +304,6 @@ body {
               <div class="p-tag">Safe school runs, every day</div>
             </div>
           </div>
-          <div class="sw" id="sw"><i style="background:#FBB02D"></i><i style="background:#0E9F94"></i><i style="background:#6D4AFF"></i></div>
           <div class="p-btns"><span class="pb acc" id="pbQ">Get a quote</span><span class="pb out">Parent login</span></div>
         </div>
         <div class="p-right">
@@ -294,6 +313,10 @@ body {
         </div>
       </div>
     </div>
+
+    <!-- beat B: three example operators, each with their own logo, colours and web address -->
+    <div id="caps"><span class="cap"><span class="ic" data-ic="star"></span>Your logo</span><span class="cap"><span class="ic" data-ic="drop"></span>Your colours</span><span class="cap"><span class="ic" data-ic="globe"></span>Your web address</span></div>
+    <div id="bcards"></div>
   </section>
 
   <!-- S2: Move 2 -->

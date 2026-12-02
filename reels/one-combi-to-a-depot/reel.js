@@ -1,4 +1,4 @@
-/* LiftMe reel: "From one combi to a depot in 4 moves" (28s, 1080x1920, 30fps)
+/* LiftMe reel: "From one combi to a depot in 4 moves" (29s, 1080x1920, 30fps)
    Everything is a pure function of time: window.seek(t) draws the frame at t seconds.
    Preview in a browser: open index.html (plays in real time) or index.html?t=12.5 (one frame).
    Render to mp4: node render.mjs */
@@ -18,10 +18,16 @@ const mix = (a, b, x) => { const A = hex2(a), B = hex2(b); return 'rgb(' + A.map
 
 /* ------------------------------------------------------------------ timeline */
 const T = {
-  s0: [0, 3], s1: [3, 9], s2: [9, 15], s3: [15, 20], s4: [20, 25], s5: [25, 28],
-  up: [6.3, 14.0, 18.6, 24.0],   // moments each milestone post passes the combi (level up)
-  end: 28
+  s0: [0, 3], s1: [3, 10.8], s2: [10.8, 16.4], s3: [16.4, 21.2], s4: [21.2, 26.0], s5: [26.0, 29.0],
+  split: 7.2,                    // Move 1: the portal beat ends and the "your own company" brand cards begin
+  end: 29
 };
+/* Scenes 2-5 and their combi upgrades were authored on the original 28s timeline. Tm() maps an original
+   time onto the current one and Om() maps back, so those scenes keep their authored numbers. */
+const SEG = [[9, 10.8, 6, 5.6], [15, 16.4, 5, 4.8], [20, 21.2, 5, 4.8], [25, 26.0, 3, 3]];   // [old start, new start, old length, new length]
+const Tm = o => { for (let i = SEG.length - 1; i >= 0; i--) { const g = SEG[i]; if (o >= g[0]) return g[1] + (o - g[0]) * g[3] / g[2]; } return o; };
+const Om = t => { for (let i = SEG.length - 1; i >= 0; i--) { const g = SEG[i]; if (t >= g[1]) return g[0] + (t - g[1]) * g[2] / g[3]; } return t; };
+T.up = [6.3, Tm(14.0), Tm(18.6), Tm(24.0)];   // moments each milestone marker passes the combi (level up)
 
 /* ------------------------------------------------------------------ icons (stroke, 24px grid) */
 const IC = {
@@ -41,7 +47,8 @@ const IC = {
   star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   starfill: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
-  msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'
+  msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+  drop: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>'
 };
 const icon = n => '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' + IC[n] + '</svg>';
 document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = icon(el.dataset.ic); });
@@ -108,6 +115,36 @@ const starPts = (cx, cy, R, r) => { let p = []; for (let i = 0; i < 10; i++) { c
     '<circle cx="360" cy="1760" r="190"/><circle cx="1180" cy="560" r="260"/></g>';
 })();
 
+/* ------------------------------------------------------------------ brands */
+/* LiftMe's own look (the hero combi) plus three example operators wearing their own logo and colours. */
+const LIFTME = { id: 'liftme', body: ['#F7C463', '#FBB02D', '#E09B1C'], ink: '#03045E', mid: '#FBB02D', rim: '#FFF1D6' };
+const OPERATORS = [
+  { id: 'lagoon', n1: 'Lagoon', n2: 'Scholar Lifts', slug: 'lagoon', glyph: 'leaf', body: ['#8FE9DD', '#1FB5A6', '#0C8C82'], ink: '#053E3A', mid: '#3FD6C6', rim: '#E4FFFB', accent: '#0E9F94', accentInk: '#FFFFFF', tint: '#D5F5F0' },
+  { id: 'jacaranda', n1: 'Jacaranda', n2: 'Kids Transport', slug: 'jacaranda', glyph: 'bloom', body: ['#C4B8FF', '#8F7BFF', '#6D4AFF'], ink: '#241470', mid: '#B3A3FF', rim: '#EFEAFF', accent: '#6D4AFF', accentInk: '#FFFFFF', tint: '#E7E1FF' },
+  { id: 'protea', n1: 'Protea', n2: 'School Runs', slug: 'protea', glyph: 'bolt', body: ['#FFB3A6', '#FF6B5B', '#DE4636'], ink: '#5E160F', mid: '#FF9B8A', rim: '#FFEBE6', accent: '#E8503F', accentInk: '#FFFFFF', tint: '#FFE0DA' }
+];
+/* the real LiftMe mark (media/icons/favicon.svg), defined once and reused with <use> */
+const LM_SYMBOL = '<symbol id="lmLogo" viewBox="0 0 200 200"><defs>' +
+  '<linearGradient id="lmFill" x1="20" y1="10" x2="180" y2="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7C463"/><stop offset=".55" stop-color="#FBB02D"/><stop offset="1" stop-color="#E09B1C"/></linearGradient>' +
+  '<clipPath id="lmClip"><circle cx="100" cy="100" r="100"/></clipPath>' +
+  '<pattern id="lmTread" width="17" height="60" patternUnits="userSpaceOnUse"><rect width="17" height="60" fill="#03045E"/><rect x="12.5" width="4.5" height="60" fill="#FBB02D"/></pattern>' +
+  '<linearGradient id="lmSkidFade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".16" stop-color="#fff"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+  '<mask id="lmSkidMask"><rect x="-70" y="70" width="340" height="60" fill="url(#lmSkidFade)"/></mask></defs>' +
+  '<circle cx="100" cy="100" r="100" fill="url(#lmFill)"/>' +
+  '<g clip-path="url(#lmClip)"><g mask="url(#lmSkidMask)"><g transform="rotate(-26 100 100)"><rect x="-70" y="70" width="340" height="60" fill="url(#lmTread)"/></g></g></g></symbol>';
+/* operator logo marks: a simple glyph on a dark disc, drawn around (0,0), ~24 units across */
+function glyph(kind, fill) {
+  if (kind === 'leaf') return '<path d="M-9 8 C-11 -4 -3 -11 10 -10 C11 3 4 10 -9 8 Z" fill="' + fill + '"/>';
+  if (kind === 'bloom') return [0, 1, 2, 3, 4].map(i => { const a = (i * 72 - 90) * Math.PI / 180; return '<circle cx="' + (Math.cos(a) * 6.5).toFixed(2) + '" cy="' + (Math.sin(a) * 6.5).toFixed(2) + '" r="4.7" fill="' + fill + '"/>'; }).join('') + '<circle r="3" fill="#fff" fill-opacity=".9"/>';
+  if (kind === 'bolt') return '<polygon points="3,-12 -8,2 -1.5,2 -3,12 8,-3 1.5,-3" fill="' + fill + '"/>';
+  return '';
+}
+/* a brand's logo disc of radius r centred on (0,0): the LiftMe mark, or the operator's own glyph */
+function emblemInner(b, r) {
+  if (b.id === 'liftme') return '<circle r="' + r + '" fill="#03045E"/><use href="#lmLogo" x="' + (-r * .82).toFixed(2) + '" y="' + (-r * .82).toFixed(2) + '" width="' + (r * 1.64).toFixed(2) + '" height="' + (r * 1.64).toFixed(2) + '"/>';
+  return '<circle r="' + r + '" fill="' + b.ink + '" stroke="' + b.mid + '" stroke-width="' + (r * .13).toFixed(2) + '"/><g transform="scale(' + (r / 22).toFixed(3) + ')">' + glyph(b.glyph, b.mid) + '</g>';
+}
+
 /* ------------------------------------------------------------------ combi (side profile, facing right) */
 const BODY = 'M20 206 L20 84 Q20 52 52 52 L392 52 Q410 52 422 64 L478 122 Q486 130 498 132 L524 138 Q540 142 540 160 L540 190 Q540 206 522 206 Z';
 const PANES = [38, 126, 214, 302];
@@ -115,20 +152,25 @@ const HEAD_X = [77, 165, 253, 341, 425];
 const HEAD_C = ['#FFD0B5', '#C9E7FF', '#C5EFD3', '#DDD3FF', '#FFE3A6'];
 const GLASS = PANES.map(x => '<rect x="' + x + '" y="64" width="78" height="52" rx="9"/>').join('') + '<path d="M392 64 L412 64 L462 116 L392 116 Z"/>';
 
-function combiMarkup(p) {
+function combiMarkup(p, b) {
+  b = b || LIFTME;
   const heads = HEAD_X.map((cx, i) => '<g id="' + p + 'h' + i + '"><circle cx="' + cx + '" cy="91" r="11.5" fill="' + HEAD_C[i] + '"/>' +
     '<path d="M' + (cx - 23) + ' 120 Q' + (cx - 23) + ' 103 ' + cx + ' 103 Q' + (cx + 23) + ' 103 ' + (cx + 23) + ' 120 Z" fill="' + HEAD_C[i] + '"/></g>').join('');
   const glare = PANES.map(x => '<path d="M' + (x + 22) + ' 64 L' + (x + 40) + ' 64 L' + (x + 18) + ' 116 L' + x + ' 116 Z"/>').join('');
+  const badge = '<g id="' + p + 'badge"><g transform="translate(300 160)">' + emblemInner(b, 31) + '</g></g>';
+  const sign = b.id === 'liftme'
+    ? '<g id="' + p + 'sign"><rect x="300" y="31" width="84" height="22" rx="5" fill="#03045E"/><use href="#lmLogo" x="305" y="33" width="18" height="18"/><text x="328" y="46.6" font-family="Plus Jakarta Sans" font-weight="800" font-size="13.5" fill="#FBB02D">LiftMe</text></g>'
+    : '<g id="' + p + 'sign"><rect x="322" y="31" width="40" height="22" rx="5" fill="' + b.ink + '"/><g transform="translate(342 42) scale(.38)">' + glyph(b.glyph, b.mid) + '</g></g>';
   return '' +
   '<defs>' +
     '<linearGradient id="' + p + 'plain" x1="0" y1="52" x2="0" y2="206" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#E5E8F2"/><stop offset="1" stop-color="#BFC5D9"/></linearGradient>' +
-    '<linearGradient id="' + p + 'amber" x1="0" y1="52" x2="0" y2="206" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7C463"/><stop offset=".55" stop-color="#FBB02D"/><stop offset="1" stop-color="#E09B1C"/></linearGradient>' +
+    '<linearGradient id="' + p + 'amber" x1="0" y1="52" x2="0" y2="206" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="' + b.body[0] + '"/><stop offset=".55" stop-color="' + b.body[1] + '"/><stop offset="1" stop-color="' + b.body[2] + '"/></linearGradient>' +
     '<linearGradient id="' + p + 'shine" x1="0" y1="52" x2="0" y2="130" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
     '<clipPath id="' + p + 'body"><path d="' + BODY + '"/></clipPath>' +
     '<clipPath id="' + p + 'glassc">' + GLASS + '</clipPath>' +
     '<clipPath id="' + p + 'revc"><rect id="' + p + 'rev" x="0" y="0" width="0" height="300"/></clipPath>' +
     '<clipPath id="' + p + 'bandc"><rect id="' + p + 'band" x="0" y="0" width="0" height="300"/></clipPath>' +
-    '<pattern id="' + p + 'tread" width="21" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(-26)"><rect width="21" height="60" fill="#03045E"/><rect x="15.5" width="5.5" height="60" fill="#FBB02D"/></pattern>' +
+    '<pattern id="' + p + 'tread" width="21" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(-26)"><rect width="21" height="60" fill="' + b.ink + '"/><rect x="15.5" width="5.5" height="60" fill="' + b.mid + '"/></pattern>' +
     '<linearGradient id="' + p + 'skid" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".08" stop-color="#fff"/><stop offset=".92" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
     '<mask id="' + p + 'skidm" maskUnits="userSpaceOnUse" x="0" y="140" width="560" height="60"><rect x="20" y="146" width="520" height="28" fill="url(#' + p + 'skid)"/></mask>' +
     '<radialGradient id="' + p + 'shadow"><stop offset="0" stop-color="#00002e" stop-opacity=".62"/><stop offset="1" stop-color="#00002e" stop-opacity="0"/></radialGradient>' +
@@ -153,8 +195,7 @@ function combiMarkup(p) {
     '<rect x="20" y="110" width="9" height="36" rx="4" fill="#E5484D"/>' +
     '<path d="M521 143 Q534 143 539 150 L539 161 Q534 166 521 163 Z" fill="#FFF1D6"/>' +
     '<rect x="526" y="170" width="13" height="14" rx="3" fill="#03045E" fill-opacity=".8"/>' +
-    '<g id="' + p + 'badge"><circle cx="300" cy="160" r="25" fill="#03045E" stroke="#FBB02D" stroke-width="3.5"/><polygon points="' + starPts(300, 160, 13, 5.4) + '" fill="#FBB02D"/></g>' +
-    '<g id="' + p + 'sign"><rect x="314" y="33" width="70" height="20" rx="5" fill="#03045E"/><polygon points="' + starPts(349, 43, 8.5, 3.6) + '" fill="#FBB02D"/></g>' +
+    badge + sign +
     '<g id="' + p + 'rack">' +
       '<g id="' + p + 'rails"><rect x="76" y="43" width="216" height="6" rx="3" fill="#03045E"/><rect x="96" y="47" width="6" height="8" fill="#03045E"/><rect x="266" y="47" width="6" height="8" fill="#03045E"/></g>' +
       '<g id="' + p + 'caseA"><rect x="86" y="-9" width="94" height="53" rx="10" fill="#1FB5A6"/><rect x="108" y="-9" width="7" height="53" fill="#03045E" fill-opacity=".28"/><rect x="152" y="-9" width="7" height="53" fill="#03045E" fill-opacity=".28"/><path d="M118 -9 q0 -13 15 -13 q15 0 15 13" fill="none" stroke="#03045E" stroke-width="6" stroke-linecap="round"/></g>' +
@@ -188,26 +229,26 @@ for (let k = 0; k < 5; k++) {
 }
 SV.innerHTML =
   '<defs><linearGradient id="roadg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00002e" stop-opacity=".5"/><stop offset="1" stop-color="#00002e" stop-opacity="0"/></linearGradient>' +
-  '<radialGradient id="sunglow"><stop offset="0" stop-color="#FBB02D" stop-opacity=".55"/><stop offset="1" stop-color="#FBB02D" stop-opacity="0"/></radialGradient></defs>' +
+  '<radialGradient id="sunglow"><stop offset="0" stop-color="#FBB02D" stop-opacity=".55"/><stop offset="1" stop-color="#FBB02D" stop-opacity="0"/></radialGradient>' + LM_SYMBOL + '</defs>' +
   '<g id="sunG"><circle r="170" fill="url(#sunglow)"/><g id="sunRays" stroke="#FBB02D" stroke-width="7" stroke-linecap="round"></g><circle r="46" fill="#FBB02D"/><circle r="46" fill="none" stroke="#FFF1D6" stroke-width="4"/></g>' +
   '<g id="city" fill="rgba(140,168,255,.075)"><g>' + cityBlocks + '</g><g transform="translate(' + CITY_P + ' 0)">' + cityBlocks + '</g></g>' +
   '<rect x="-40" y="' + (GY - 14) + '" width="1160" height="150" fill="url(#roadg)"/>' +
   '<path d="M-40 ' + (GY - 14) + 'H1120" stroke="rgba(255,255,255,.18)" stroke-width="2.5"/>' +
   '<line id="dash" x1="-60" x2="1140" y1="' + (GY + 56) + '" y2="' + (GY + 56) + '" stroke="#FBB02D" stroke-width="7" stroke-linecap="round" stroke-dasharray="34 30" opacity=".85"/>' +
   '<g id="posts" transform="translate(0 ' + (GY + 56) + ')">' + posts + '</g>' +
-  '<g id="comb2">' + combiMarkup('b') + '</g>' +
-  '<g id="comb1">' + combiMarkup('a') + '</g>' +
+  '<g id="comb2">' + combiMarkup('b', LIFTME) + '</g>' +
+  '<g id="comb1">' + combiMarkup('a', LIFTME) + '</g>' +
   '<g id="bursts">' + bursts + '</g>';
 $('#sunRays').innerHTML = Array.from({ length: 12 }, (_, i) => '<line x1="0" y1="-62" x2="0" y2="-84" transform="rotate(' + i * 30 + ')"/>').join('');
 const cityG = $('#city');
 
-function bindCombi(p) {
+function bindCombi(p, rootId, brand) {
   const g = id => document.getElementById(p + id);
-  return { rev: g('rev'), band: g('band'), badge: g('badge'), sign: g('sign'), rails: g('rails'), caseA: g('caseA'), caseB: g('caseB'), rack: g('rack'),
+  return { root: document.getElementById(rootId), rim: (brand || LIFTME).rim, rev: g('rev'), band: g('band'), badge: g('badge'), sign: g('sign'), rails: g('rails'), caseA: g('caseA'), caseB: g('caseB'), rack: g('rack'),
     pin: g('pin'), rings: g('rings'), heart: g('heart'), bob: g('bob'), puffs: g('puffs'), rim0: g('rim0'), rim1: g('rim1'), wr0: g('wr0'), wr1: g('wr1'),
     heads: HEAD_X.map((_, i) => g('h' + i)) };
 }
-const A = bindCombi('a'), B = bindCombi('b');
+const A = bindCombi('a', 'comb1', LIFTME), B = bindCombi('b', 'comb2', LIFTME);
 
 /* the amber "paint sweep" streak lives on combi A's body clip; add a gloss streak element */
 (function () {
@@ -231,34 +272,32 @@ function puffs(list, t, speed) {
 /* world distance W(t): camera follows the combi; posts, road and city scroll by it */
 const WT = []; (function () {
   const dt = 1 / 120; let w = 0;
-  const v = t => t < 3 ? 0 : t < 4 ? 230 * sm(prog(t, 3, 4)) : t < 24.6 ? 230 : t < 26.4 ? 230 * (1 - sm(prog(t, 24.6, 26.4))) : 0;
+  const v = t => t < 3 ? 0 : t < 4 ? 230 * sm(prog(t, 3, 4)) : t < Tm(24.6) ? 230 : t < Tm(26.4) ? 230 * (1 - sm(prog(t, Tm(24.6), Tm(26.4)))) : 0;
   for (let i = 0; i <= T.end * 120 + 120; i++) { WT.push(w); w += v(i * dt) * dt; }
 })();
 const W = t => { const f = clamp(t, 0, T.end) * 120, i = Math.floor(f), r = f - i; return lerp(WT[i], WT[Math.min(i + 1, WT.length - 1)], r); };
 const WUP = T.up.map(W);
 
 /* combi centre x (stage coords) over time, scale, and the second combi's arrival */
-const x1 = t => (t < 1 ? 540 - 760 * (1 - eo3(t)) : 540) + 202 * eio(prog(t, 24.9, 25.9));
-const s1 = t => lerp(1.0, .78, eio(prog(t, 24.9, 25.9)));
-const x2 = t => lerp(-330, 280, eo3(prog(t, 25.05, 26.45)));
-const rimMix = (a, p) => mix('#C7CBDC', '#FFF1D6', p);
+const x1 = t => (t < 1 ? 540 - 760 * (1 - eo3(t)) : 540) + 202 * eio(prog(t, Tm(24.9), Tm(25.9)));
+const s1 = t => lerp(1.0, .78, eio(prog(t, Tm(24.9), Tm(25.9))));
+const x2 = t => lerp(-330, 280, eo3(prog(t, Tm(25.05), Tm(26.45))));
 
 function drawCombi(c, p, t, o) {
   /* o: {x, s, paint, band, badge, sign, pin, rack, heads, heart, rotDist, speed, idle} */
-  const g = p === 'a' ? $('#comb1') : $('#comb2');
-  g.setAttribute('transform', 'translate(' + (o.x - 280 * o.s).toFixed(2) + ' ' + (GY - 250 * o.s).toFixed(2) + ') scale(' + o.s.toFixed(4) + ')');
+  c.root.setAttribute('transform', 'translate(' + (o.x - 280 * o.s).toFixed(2) + ' ' + ((o.gy == null ? GY : o.gy) - 250 * o.s).toFixed(2) + ') scale(' + o.s.toFixed(4) + ')');
   c.rev.setAttribute('width', (o.paint * 600).toFixed(1));
   c.band.setAttribute('width', (o.band * 600).toFixed(1));
-  const rim = rimMix(0, o.paint); c.rim0.setAttribute('fill', rim); c.rim1.setAttribute('fill', rim);
+  const rim = mix('#C7CBDC', c.rim, o.paint); c.rim0.setAttribute('fill', rim); c.rim1.setAttribute('fill', rim);
   const ang = o.rotDist / 34 * 180 / Math.PI;
   c.wr0.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')'); c.wr1.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')');
   const bob = Math.sin(t * 22) * (.5 + 1.1 * o.speed) + Math.sin(t * 7.3) * .8 * o.speed;
   c.bob.setAttribute('transform', 'translate(0 ' + bob.toFixed(2) + ')');
   const sc = (el, cx, cy, k) => { el.setAttribute('transform', 'translate(' + cx + ' ' + cy + ') scale(' + Math.max(k, .0001).toFixed(3) + ') translate(' + -cx + ' ' + -cy + ')'); el.style.opacity = k > .001 ? 1 : 0; };
-  sc(c.badge, 300, 160, o.badge); sc(c.sign, 349, 52, o.sign);
+  sc(c.badge, 300, 160, o.badge); sc(c.sign, 342, 52, o.sign);
   /* pin: drops in from above, hovers, pulses */
   const pinY = -6 - (1 - o.pin) * 150 + Math.sin(t * 3.2) * 5;
-  c.pin.setAttribute('transform', 'translate(349 ' + pinY.toFixed(1) + ')'); c.pin.style.opacity = o.pin > .01 ? clamp(o.pin * 3) : 0;
+  c.pin.setAttribute('transform', 'translate(342 ' + pinY.toFixed(1) + ')'); c.pin.style.opacity = o.pin > .01 ? clamp(o.pin * 3) : 0;
   if (o.pin > .01) {
     c.rings.innerHTML = [0, .5].map(d => { const ph = (t * .9 + d) % 1; return '<ellipse cx="0" cy="3" rx="' + (10 + ph * 46).toFixed(1) + '" ry="' + (4 + ph * 15).toFixed(1) + '" fill="none" stroke="#FBB02D" stroke-width="3.5" opacity="' + ((1 - ph) * .85).toFixed(2) + '"/>'; }).join('');
   }
@@ -274,7 +313,7 @@ function drawCombi(c, p, t, o) {
 }
 
 function drawBursts(t) {
-  const times = [T.up[0], T.up[1], T.up[2], T.up[3], 26.45];
+  const times = [T.up[0], T.up[1], T.up[2], T.up[3], Tm(26.45)];
   times.forEach((t0, k) => {
     const g = $('#bu' + k), p = (t - t0) / .95;
     if (p < 0 || p > 1) { g.style.display = 'none'; return; }
@@ -291,6 +330,20 @@ function drawBursts(t) {
     }
   });
 }
+
+/* ------------------------------------------------------------------ Move 1, beat B: three example operator brands */
+$('#bcards').innerHTML = OPERATORS.map((b, i) =>
+  '<div class="bcard" id="bc' + i + '" style="left:' + (65 + i * 330) + 'px;--bacc:' + b.accent + ';--bink:' + b.accentInk + ';">' +
+    '<div class="bc-tile" style="background:' + b.tint + '"><svg viewBox="0 0 290 156" width="290" height="156" xmlns="http://www.w3.org/2000/svg">' +
+      '<line x1="14" x2="276" y1="148" y2="148" stroke="' + b.ink + '" stroke-opacity=".2" stroke-width="3" stroke-linecap="round" stroke-dasharray="14 12"/>' +
+      '<g id="cg' + i + '">' + combiMarkup('c' + i, b) + '</g></svg></div>' +
+    '<div class="bc-id"><svg class="bc-emb" viewBox="-30 -30 60 60" width="64" height="64">' + emblemInner(b, 28) + '</svg>' +
+      '<div class="bc-nm"><b>' + b.n1 + '</b><small>' + b.n2 + '</small></div></div>' +
+    '<div class="bc-url"><span class="ic" data-ic="lock"></span>' + b.slug + '.liftme.co.za</div>' +
+    '<div class="bc-btn">Get a quote</div>' +
+  '</div>').join('');
+document.querySelectorAll('#bcards [data-ic]').forEach(el => { el.innerHTML = icon(el.dataset.ic); });
+const C = OPERATORS.map((b, i) => bindCombi('c' + i, 'cg' + i, b));
 
 /* ------------------------------------------------------------------ scene setup */
 const hl = { h0: wrapWords($('#hl0')), h1: wrapWords($('#hl1')), h2: wrapWords($('#hl2')), h3: wrapWords($('#hl3')), h4: wrapWords($('#hl4')) };
@@ -346,7 +399,7 @@ function seek(t) {
   /* header */
   $('#logo').style.opacity = eo3(prog(t, .05, .5));
   const pillP = eo3(prog(t, 3.0, 3.45)); const pill = $('#pill'); pill.style.opacity = pillP; pill.style.transform = 'translateY(' + (1 - pillP) * -14 + 'px)';
-  const step = t < 9 ? 1 : t < 15 ? 2 : t < 20 ? 3 : 4;
+  const step = t < T.s2[0] ? 1 : t < T.s3[0] ? 2 : t < T.s4[0] ? 3 : 4;
   Array.from(pill.querySelectorAll('.d')).forEach((d, i) => { d.classList.toggle('on', i < step); d.classList.toggle('cur', i === step - 1 && t < T.s5[0]); });
   $('#pillN').innerHTML = '<em>' + step + '</em>/4';
 
@@ -373,96 +426,105 @@ function seek(t) {
     }
   }
 
-  /* ---------------- S1 branded portal */
+  /* ---------------- S1 look like your own company: the portal, then three example brands */
   if (sceneOn('#s1', T.s1[0], T.s1[1], t)) {
     const a = T.s1[0];
     pop($('#k1'), eob(prog(t, a, a + .4)), { y: 20, s: .8 });
     words(hl.h1, t, a + .12, .065, .46);
-    pop($('#br'), eo3(prog(t, a + .45, a + 1.0)), { y: 70, s: .96 });
-    const full = 'yourcompany.liftme.co.za', n = Math.floor(prog(t, a + .95, a + 2.35) * full.length + 1e-6);
+    /* beat A: your logo on your own web address */
+    const br = $('#br'), bp = eo3(prog(t, a + .45, a + 1.0)), bx = eio(prog(t, T.split - .35, T.split));
+    br.style.opacity = bp * (1 - bx); br.style.transform = 'translateY(' + ((1 - bp) * 70 - bx * 36) + 'px) scale(' + lerp(.96, 1, bp) + ')';
+    br.style.visibility = t < T.split + .02 ? 'visible' : 'hidden';
+    const full = 'yourcompany.liftme.co.za', n = Math.floor(prog(t, 3.9, 5.0) * full.length + 1e-6);
     $('#urlTxt').innerHTML = '<b style="font-weight:800">' + full.slice(0, Math.min(n, 11)) + '</b><span class="dom">' + (n > 11 ? full.slice(11, n) : '') + '</span>';
-    $('#urlCur').style.opacity = t < 6.4 && (n < full.length || Math.floor(t * 2.6) % 2 === 0) ? 1 : 0;
-    /* accent colour: amber -> teal -> violet -> amber */
-    const AMB = '#FBB02D', TEA = '#0E9F94', VIO = '#6D4AFF', INK = '#03045E';
-    let col = AMB, ink = INK, sel = 0;
-    if (t > 7.2) { const k = eio(prog(t, 7.2, 7.55)); col = mix(AMB, TEA, k); ink = mix(INK, '#FFFFFF', k); sel = k > .5 ? 1 : 0; }
-    if (t > 7.85) { const k = eio(prog(t, 7.85, 8.2)); col = mix(TEA, VIO, k); sel = k > .5 ? 2 : 1; }
-    if (t > 8.45) { const k = eio(prog(t, 8.45, 8.8)); col = mix(VIO, AMB, k); ink = mix('#FFFFFF', INK, k); sel = k > .5 ? 0 : 2; }
-    if (t > 7.85 && t <= 8.45) ink = '#FFFFFF';
-    const br = $('#br'); br.style.setProperty('--acc', col); br.style.setProperty('--acc-ink', ink);
-    Array.from($('#sw').children).forEach((s, i) => s.classList.toggle('sel', i === sel));
-    pop($('#sw'), eo3(prog(t, 6.5, 6.85)), { y: 10, s: .9 });
-    $('#logoPh').style.opacity = 1 - prog(t, 5.7, 5.85);
-    const ep = eob(prog(t, 5.75, 6.2)); $('#emb').style.opacity = ep > .001 ? 1 : 0; $('#emb').style.transform = 'scale(' + Math.max(ep, .001) + ')';
-    $('#emb').style.boxShadow = '0 0 0 6px var(--acc)' + (t > 6.15 && t < 6.9 ? ', 0 0 0 ' + (6 + 26 * prog(t, 6.15, 6.9)) + 'px rgba(251,176,45,' + (.45 * (1 - prog(t, 6.15, 6.9))).toFixed(2) + ')' : '');
-    pop($('#pInfo'), eo3(prog(t, 6.0, 6.5)), { y: 18, s: 1 });
-    pop($('#pbQ').parentNode, eo3(prog(t, 6.6, 7.0)), { y: 18, s: 1 });
-    ['#cr0', '#cr1', '#cr2'].forEach((id, i) => pop($(id), eob(prog(t, 6.2 + i * .35, 6.7 + i * .35)), { x: 50, y: 0, s: .96 }));
+    $('#urlCur').style.opacity = t < 5.3 && (n < full.length || Math.floor(t * 2.6) % 2 === 0) ? 1 : 0;
+    $('#logoPh').style.opacity = 1 - prog(t, 5.0, 5.15);
+    const ep = eob(prog(t, 5.1, 5.5)); $('#emb').style.opacity = ep > .001 ? 1 : 0; $('#emb').style.transform = 'scale(' + Math.max(ep, .001) + ')';
+    $('#emb').style.boxShadow = '0 0 0 6px var(--acc)' + (t > 5.45 && t < 6.15 ? ', 0 0 0 ' + (6 + 26 * prog(t, 5.45, 6.15)) + 'px rgba(251,176,45,' + (.45 * (1 - prog(t, 5.45, 6.15))).toFixed(2) + ')' : '');
+    pop($('#pInfo'), eo3(prog(t, 5.25, 5.7)), { y: 18, s: 1 });
+    pop($('#pbQ').parentNode, eo3(prog(t, 5.6, 6.0)), { y: 18, s: 1 });
+    ['#cr0', '#cr1', '#cr2'].forEach((id, i) => pop($(id), eob(prog(t, 5.35 + i * .3, 5.85 + i * .3)), { x: 50, y: 0, s: .96 }));
+
+    /* beat B: the same idea for other operators, each in their own colours */
+    Array.from($('#caps').children).forEach((el, i) => pop(el, eob(prog(t, T.split + .25 + i * .22, T.split + .7 + i * .22)), { y: 16, s: .85 }));
+    OPERATORS.forEach((b, i) => {
+      const c0 = T.split + .35 + i * .3, card = $('#bc' + i);
+      pop(card, eo3(prog(t, c0, c0 + .5)), { y: 70, s: .95 });
+      const dk = eo3(prog(t, c0 + .15, c0 + .95)), S = .5, x = lerp(-190, 145, dk);
+      drawCombi(C[i], 'c' + i, t + i * .37, { x, s: S, gy: 140, paint: 1, band: 1, badge: 1, sign: 1, pin: 0, rack: { rails: 0, a: 0, b: 0 }, heads: [0, 0, 0, 0, 0], heart: 0, rotDist: (x + 190) / S, speed: dk > 0 && dk < .995 ? .8 : 0 });
+      pop(card.querySelector('.bc-emb'), eob(prog(t, c0 + .6, c0 + 1.0)), { y: 0, s: .3 });
+      pop(card.querySelector('.bc-nm'), eo3(prog(t, c0 + .7, c0 + 1.1)), { y: 14, s: 1 });
+      pop(card.querySelector('.bc-url'), eo3(prog(t, c0 + .85, c0 + 1.25)), { y: 14, s: 1 });
+      pop(card.querySelector('.bc-btn'), eo3(prog(t, c0 + 1.0, c0 + 1.4)), { y: 14, s: 1 });
+    });
   }
+
+  /* Scenes 2-4 and their upgrades keep their original authored times; ou is the original-timeline clock. */
+  const ou = Om(t);
 
   /* ---------------- S2 one system */
   if (sceneOn('#s2', T.s2[0], T.s2[1], t)) {
-    const a = T.s2[0];
-    pop($('#k2'), eob(prog(t, a, a + .4)), { y: 20, s: .8 });
-    words(hl.h2, t, a + .12, .065, .46);
-    pop($('#rc0'), eo3(prog(t, 9.55, 10.0)), { y: 60, s: .96 });
+    const a = 9;
+    pop($('#k2'), eob(prog(ou, a, a + .4)), { y: 20, s: .8 });
+    words(hl.h2, ou, a + .12, .065, .46);
+    pop($('#rc0'), eo3(prog(ou, 9.55, 10.0)), { y: 60, s: .96 });
     days.forEach((d, i) => {
-      const k = eob(prog(t, 10.0 + i * .12, 10.3 + i * .12)); const on = t >= 10.0 + i * .12;
+      const k = eob(prog(ou, 10.0 + i * .12, 10.3 + i * .12)); const on = ou >= 10.0 + i * .12;
       d.style.background = on ? 'var(--amber)' : ''; d.style.color = on ? 'var(--navy-700)' : '';
       d.style.transform = 'scale(' + (on ? lerp(.7, 1, k) : 1) + ')';
     });
-    const cn0 = $('#cn0'); cn0.style.transform = 'scaleY(' + eo3(prog(t, 10.55, 10.8)) + ')'; cn0.style.opacity = t > 10.5 ? 1 : 0;
-    pop($('#rc1'), eo3(prog(t, 10.85, 11.3)), { y: 60, s: .96 });
-    pop($('#lg0'), eob(prog(t, 11.35, 11.7)), { x: 30, y: 0, s: .9 });
-    pop($('#lg1'), eob(prog(t, 11.8, 12.15)), { x: 30, y: 0, s: .9 });
-    const cn1 = $('#cn1'); cn1.style.transform = 'scaleY(' + eo3(prog(t, 12.2, 12.45)) + ')'; cn1.style.opacity = t > 12.15 ? 1 : 0;
-    pop($('#rc2'), eo3(prog(t, 12.45, 12.9)), { y: 60, s: .96 });
-    $('#invAmt').textContent = fmtR(1667.5 * eo3(prog(t, 12.95, 13.7)));
-    pop($('#invTag'), eob(prog(t, 13.65, 14.0)), { y: 8, s: .7 });
+    const cn0 = $('#cn0'); cn0.style.transform = 'scaleY(' + eo3(prog(ou, 10.55, 10.8)) + ')'; cn0.style.opacity = ou > 10.5 ? 1 : 0;
+    pop($('#rc1'), eo3(prog(ou, 10.85, 11.3)), { y: 60, s: .96 });
+    pop($('#lg0'), eob(prog(ou, 11.35, 11.7)), { x: 30, y: 0, s: .9 });
+    pop($('#lg1'), eob(prog(ou, 11.8, 12.15)), { x: 30, y: 0, s: .9 });
+    const cn1 = $('#cn1'); cn1.style.transform = 'scaleY(' + eo3(prog(ou, 12.2, 12.45)) + ')'; cn1.style.opacity = ou > 12.15 ? 1 : 0;
+    pop($('#rc2'), eo3(prog(ou, 12.45, 12.9)), { y: 60, s: .96 });
+    $('#invAmt').textContent = fmtR(1667.5 * eo3(prog(ou, 12.95, 13.7)));
+    pop($('#invTag'), eob(prog(ou, 13.65, 14.0)), { y: 8, s: .7 });
   }
 
   /* ---------------- S3 off season */
   if (sceneOn('#s3', T.s3[0], T.s3[1], t)) {
-    const a = T.s3[0];
-    pop($('#k3'), eob(prog(t, a, a + .4)), { y: 20, s: .8 });
-    words(hl.h3, t, a + .12, .065, .46);
-    pop($('#pc'), eo3(prog(t, a + .5, a + 1.0)), { y: 60, s: .96 });
+    const a = 15;
+    pop($('#k3'), eob(prog(ou, a, a + .4)), { y: 20, s: .8 });
+    words(hl.h3, ou, a + .12, .065, .46);
+    pop($('#pc'), eo3(prog(ou, a + .5, a + 1.0)), { y: 60, s: .96 });
     /* request button: tap at 16.05 */
-    const rb = $('#reqBtn'), sent = t >= 16.15;
+    const rb = $('#reqBtn'), sent = ou >= 16.15;
     rb.style.background = sent ? 'var(--tone-mint)' : 'var(--navy-700)'; rb.style.color = sent ? '#0B5C36' : '#fff';
     $('#reqTx').textContent = sent ? 'Sent' : 'Request lift'; setIcon($('#reqIc'), sent ? 'check' : 'send');
-    rb.style.transform = 'scale(' + (1 - .06 * Math.sin(clamp((t - 16.05) / .2) * Math.PI)) + ')';
+    rb.style.transform = 'scale(' + (1 - .06 * Math.sin(clamp((ou - 16.05) / .2) * Math.PI)) + ')';
     /* request travels to the operator */
-    const dd = $('#dd'), dp = prog(t, 16.3, 16.75);
+    const dd = $('#dd'), dp = prog(ou, 16.3, 16.75);
     dd.style.opacity = dp > 0 && dp < 1 ? 1 : 0; dd.style.top = (lerp(814, 852, eio(dp)) - 8) + 'px';
-    const oc = $('#oc'); pop(oc, eob(prog(t, 16.75, 17.2)), { y: 50, s: .94 });
-    $('#bell').style.transform = 'rotate(' + (Math.sin((t - 16.85) * 40) * 16 * Math.exp(-(t - 16.85) * 5) * (t > 16.85 ? 1 : 0)).toFixed(1) + 'deg)';
+    const oc = $('#oc'); pop(oc, eob(prog(ou, 16.75, 17.2)), { y: 50, s: .94 });
+    $('#bell').style.transform = 'rotate(' + (Math.sin((ou - 16.85) * 40) * 16 * Math.exp(-(ou - 16.85) * 5) * (ou > 16.85 ? 1 : 0)).toFixed(1) + 'deg)';
     /* accept: tap at 17.9 */
-    const acc = $('#accBtn'), ap = eio(prog(t, 18.0, 18.35));
+    const acc = $('#accBtn'), ap = eio(prog(ou, 18.0, 18.35));
     acc.style.width = lerp(560, 824, ap) + 'px';
     acc.style.background = mix('#FBB02D', '#C5EFD3', ap); acc.style.color = mix('#03045E', '#0B5C36', ap);
     acc.style.boxShadow = ap > .5 ? 'none' : '';
-    $('#accTx').textContent = t >= 18.1 ? 'Accepted · Thabo D. assigned' : 'Accept';
-    acc.style.transform = 'scale(' + (1 - .05 * Math.sin(clamp((t - 17.9) / .2) * Math.PI)) + ')';
-    $('#decBtn').style.opacity = 1 - prog(t, 17.95, 18.2);
-    $('#ocT').textContent = t >= 18.1 ? 'Lift accepted' : 'New lift request';
+    $('#accTx').textContent = ou >= 18.1 ? 'Accepted · Thabo D. assigned' : 'Accept';
+    acc.style.transform = 'scale(' + (1 - .05 * Math.sin(clamp((ou - 17.9) / .2) * Math.PI)) + ')';
+    $('#decBtn').style.opacity = 1 - prog(ou, 17.95, 18.2);
+    $('#ocT').textContent = ou >= 18.1 ? 'Lift accepted' : 'New lift request';
   }
 
   /* ---------------- S4 client risk */
   if (sceneOn('#s4', T.s4[0], T.s4[1], t)) {
-    const a = T.s4[0];
-    pop($('#k4'), eob(prog(t, a, a + .4)), { y: 20, s: .8 });
-    words(hl.h4, t, a + .12, .065, .46);
-    pop($('#r1'), eo3(prog(t, 20.55, 21.05)), { y: 60, s: .96 });
-    pop($('#r2'), eo3(prog(t, 20.85, 21.35)), { y: 60, s: .96 });
-    pop($('#r3'), eo3(prog(t, 21.15, 21.65)), { y: 60, s: .96 });
-    const gl = t > 21.5 && t < 22.9 ? .5 + .5 * Math.sin((t - 21.5) * 6 - Math.PI / 2) : 0;
+    const a = 20;
+    pop($('#k4'), eob(prog(ou, a, a + .4)), { y: 20, s: .8 });
+    words(hl.h4, ou, a + .12, .065, .46);
+    pop($('#r1'), eo3(prog(ou, 20.55, 21.05)), { y: 60, s: .96 });
+    pop($('#r2'), eo3(prog(ou, 20.85, 21.35)), { y: 60, s: .96 });
+    pop($('#r3'), eo3(prog(ou, 21.15, 21.65)), { y: 60, s: .96 });
+    const gl = ou > 21.5 && ou < 22.9 ? .5 + .5 * Math.sin((ou - 21.5) * 6 - Math.PI / 2) : 0;
     $('#r1').style.boxShadow = '0 0 0 ' + (gl * 12).toFixed(1) + 'px rgba(251,176,45,' + (.32 * gl).toFixed(3) + '), 0 38px 70px -30px rgba(0,0,40,.7)';
-    const calling = t >= 23.12, cb = $('#callBtn');
+    const calling = ou >= 23.12, cb = $('#callBtn');
     $('#callTx').textContent = calling ? 'Calling…' : 'Call first';
     cb.style.background = calling ? '#0B7A4B' : '';
-    cb.style.transform = 'scale(' + (1 - .06 * Math.sin(clamp((t - 23.0) / .2) * Math.PI)) + ')';
-    cb.style.boxShadow = calling ? '0 0 0 ' + (8 * (.5 + .5 * Math.sin((t - 23.12) * 9))).toFixed(1) + 'px rgba(11,122,75,.28)' : '';
+    cb.style.transform = 'scale(' + (1 - .06 * Math.sin(clamp((ou - 23.0) / .2) * Math.PI)) + ')';
+    cb.style.boxShadow = calling ? '0 0 0 ' + (8 * (.5 + .5 * Math.sin((ou - 23.12) * 9))).toFixed(1) + 'px rgba(11,122,75,.28)' : '';
   }
 
   /* ---------------- S5 close */
@@ -470,7 +532,7 @@ function seek(t) {
     const a = T.s5[0];
     pop($('#price'), eob(prog(t, a + .05, a + .55)), { y: 40, s: .88 });
     pop($('#pills'), eo3(prog(t, a + .3, a + .75)), { y: 30, s: .96 });
-    const cp = eob(prog(t, a + .5, a + 1.0)); const pulse = t > 26.3 ? 1 + .018 * Math.sin((t - 26.3) * 6.5) : 1;
+    const cp = eob(prog(t, a + .5, a + 1.0)); const pulse = t > a + 1.3 ? 1 + .018 * Math.sin((t - a - 1.3) * 6.5) : 1;
     $('#cta').style.opacity = clamp(cp * 3); $('#cta').style.transform = 'translateY(' + (1 - cp) * 50 + 'px) scale(' + lerp(.9, 1, cp) * pulse + ')';
     pop($('#siteU'), eo3(prog(t, a + .9, a + 1.35)), { y: 24, s: 1 });
     pop($('#siteT'), eo3(prog(t, a + 1.15, a + 1.65)), { y: 24, s: 1 });
@@ -478,11 +540,11 @@ function seek(t) {
 
   /* ---------------- taps */
   tap.style.opacity = 0; tapR.style.opacity = 0;
-  if (t > 15 && t < 20) {
-    drawTap(t, [[15.7, 930, 880, 0], [15.82, 910, 870, 1], [16.02, geo.req[0] + 14, geo.req[1] + 16, 1], [16.42, geo.req[0] + 14, geo.req[1] + 16, 0]], 16.05) ||
-    drawTap(t, [[17.35, 880, 1010, 0], [17.5, 860, 1000, 1], [17.9, geo.acc[0] + 170, geo.acc[1] + 12, 1], [18.18, geo.acc[0] + 170, geo.acc[1] + 12, 0]], 17.9);
-  } else if (t > 22 && t < 24) {
-    drawTap(t, [[22.45, 960, 880, 0], [22.6, 930, 860, 1], [23.0, geo.call[0] + 10, geo.call[1] + 14, 1], [23.3, geo.call[0] + 10, geo.call[1] + 14, 0]], 23.0);
+  if (ou > 15 && ou < 20) {
+    drawTap(ou, [[15.7, 930, 880, 0], [15.82, 910, 870, 1], [16.02, geo.req[0] + 14, geo.req[1] + 16, 1], [16.42, geo.req[0] + 14, geo.req[1] + 16, 0]], 16.05) ||
+    drawTap(ou, [[17.35, 880, 1010, 0], [17.5, 860, 1000, 1], [17.9, geo.acc[0] + 170, geo.acc[1] + 12, 1], [18.18, geo.acc[0] + 170, geo.acc[1] + 12, 0]], 17.9);
+  } else if (ou > 22 && ou < 24) {
+    drawTap(ou, [[22.45, 960, 880, 0], [22.6, 930, 860, 1], [23.0, geo.call[0] + 10, geo.call[1] + 14, 1], [23.3, geo.call[0] + 10, geo.call[1] + 14, 0]], 23.0);
   }
 
   /* ---------------- the stage: road, posts, combis */
@@ -493,17 +555,17 @@ function seek(t) {
     $('#post' + n).setAttribute('transform', 'translate(' + px.toFixed(1) + ' 0)');
   }
   /* sun for the holidays */
-  const sunP = eo3(prog(t, 17.8, 18.6)) * (1 - eio(prog(t, 19.7, 20.5)));
-  const sg = $('#sunG'); sg.setAttribute('transform', 'translate(170 ' + (96 + (1 - eo3(prog(t, 17.8, 18.6))) * 60) + ') scale(' + (.6 + .4 * sunP).toFixed(3) + ')'); sg.style.opacity = sunP;
+  const sunP = eo3(prog(ou, 17.8, 18.6)) * (1 - eio(prog(ou, 19.7, 20.5)));
+  const sg = $('#sunG'); sg.setAttribute('transform', 'translate(170 ' + (96 + (1 - eo3(prog(ou, 17.8, 18.6))) * 60) + ') scale(' + (.6 + .4 * sunP).toFixed(3) + ')'); sg.style.opacity = sunP;
   $('#sunRays').setAttribute('transform', 'rotate(' + (t * 18).toFixed(1) + ')');
 
   /* combi A upgrades */
   const paint = eio(prog(t, 4.2, 5.35)), band = eio(prog(t, 5.25, 5.85)), badge = eob(prog(t, 5.85, 6.3)), sign = eob(prog(t, 5.95, 6.4));
-  const pinK = eob(prog(t, 13.55, 14.05));
-  const rk = { rails: eo3(prog(t, 17.9, 18.25)), a: prog(t, 18.0, 18.6) < 1 ? eob(prog(t, 18.0, 18.6)) : 1, b: eob(prog(t, 18.2, 18.7)) };
-  rk.a = prog(t, 18.0, 18.55); rk.a = rk.a <= 0 ? 0 : (rk.a >= 1 ? 1 : eob(rk.a)); rk.b = prog(t, 18.2, 18.7); rk.b = rk.b <= 0 ? 0 : (rk.b >= 1 ? 1 : eob(rk.b));
-  const heads = HEAD_X.map((_, i) => { const k = prog(t, 23.35 + i * .13, 23.75 + i * .13); return k <= 0 ? 0 : eob(k); });
-  const heart = eob(prog(t, 23.9, 24.35));
+  const pinK = eob(prog(ou, 13.55, 14.05));
+  const rkp = (a0, a1) => { const k = prog(ou, a0, a1); return k <= 0 ? 0 : (k >= 1 ? 1 : eob(k)); };
+  const rk = { rails: eo3(prog(ou, 17.9, 18.25)), a: rkp(18.0, 18.55), b: rkp(18.2, 18.7) };
+  const heads = HEAD_X.map((_, i) => rkp(23.35 + i * .13, 23.75 + i * .13));
+  const heart = eob(prog(ou, 23.9, 24.35));
   const X1 = x1(t), S1 = s1(t);
   const dt = 1 / 60, v1 = ((x1(t + dt) - x1(t - dt)) / (2 * dt)) + (W(t + dt) - W(t - dt)) / (2 * dt);
   /* wheel rotation uses distance travelled over the ground: world scroll + screen shift since t=0 */
@@ -513,10 +575,10 @@ function seek(t) {
 
   /* combi B arrives in the close */
   const comb2 = $('#comb2'); const X2 = x2(t);
-  if (t < 25.0) { comb2.style.display = 'none'; } else {
+  if (t < Tm(25.0)) { comb2.style.display = 'none'; } else {
     comb2.style.display = '';
     const v2 = ((x2(t + dt) - x2(t - dt)) / (2 * dt)) + (W(t + dt) - W(t - dt)) / (2 * dt);
-    drawCombi(B, 'b', t + 1.3, { x: X2, s: .78, paint: 1, band: 1, badge: 1, sign: 1, pin: 0, rack: { rails: 0, a: 0, b: 0 }, heads: [0, 0, 0, 0, 0], heart: 0, rotDist: dist + (X2 - x2(25.05)), speed: clamp(Math.abs(v2) / 230) });
+    drawCombi(B, 'b', t + 1.3, { x: X2, s: .78, paint: 1, band: 1, badge: 1, sign: 1, pin: 0, rack: { rails: 0, a: 0, b: 0 }, heads: [0, 0, 0, 0, 0], heart: 0, rotDist: dist + (X2 - x2(Tm(25.05))), speed: clamp(Math.abs(v2) / 230) });
     puffs(puffB, t, clamp(Math.abs(v2) / 230));
   }
   drawBursts(t);
