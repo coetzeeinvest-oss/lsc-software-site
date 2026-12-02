@@ -9,11 +9,28 @@ Output: `media/videos/liftme-one-combi-to-a-depot.mp4` (poster: `media/videos/po
 
 ```bash
 cd reels/one-combi-to-a-depot
-node render.mjs                     # full render (about a minute), needs node + playwright + ffmpeg
+node render.mjs                     # picture + sound (about 70 seconds)
+node render.mjs --silent            # picture only
 node render.mjs --stills 2.7,12.4   # PNG stills of chosen seconds into ./stills (git-ignored)
 ```
 
-Open `index.html` in a browser to preview in real time, or `index.html?t=12.5` for a single frame.
+Needs node + playwright + ffmpeg, and for the sound `python3` with `numpy` and `scipy` (`pip install numpy scipy`).
+Open `index.html` in a browser to preview the picture in real time, or `index.html?t=12.5` for a single frame.
+
+## Sound
+
+The sound is synthesised from scratch by `audio.py` (no samples, no licensed music, nothing to credit):
+an original 120 BPM bed in C (minor-key pad in the hook, beat drops in at 3.0s, breakdown and riser into a
+finale hit at 27.0s) plus about 100 sound effects timed from the animation itself. `reel.js` exposes the cue
+sheet (`window.AUDIO_EVENTS`, built from the same constants that drive the picture) so sound and picture can
+never drift apart when the timeline changes. Mastered to -14 LUFS, 48 kHz stereo AAC, like the other reels.
+
+Effects include: group-chat pings, typing ticks, a paint-sweep swish, level-up chimes at each upgrade, pops as
+cards arrive, taps, a bell for the holiday request, a success chime on Accept, suitcase thuds, a phone ring on
+Call first, and a van horn (two beeps) when the second combi parks.
+
+To make variants for posting with in-app music, run `python3 audio.py events.json out.wav --no-music`
+(effects only) or `--no-sfx` (music only). `events.json` is the cue sheet from `window.AUDIO_EVENTS`.
 
 ## Timeline
 

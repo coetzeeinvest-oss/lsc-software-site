@@ -1,8 +1,9 @@
 // Renders the reel to an mp4.
-//   node render.mjs                      full render -> ../../media/videos/liftme-one-combi-to-a-depot.mp4
+//   node render.mjs                      full render (picture + sound) -> ../../media/videos/liftme-one-combi-to-a-depot.mp4
+//   node render.mjs --silent             picture only, no audio
 //   node render.mjs --stills 1.5,6,12    save PNG stills of those times (seconds) into ./stills
 //   node render.mjs --out some.mp4       custom output path
-// Needs: node, playwright (+ chromium) and ffmpeg on the PATH.
+// Needs: node, playwright (+ chromium), ffmpeg, and for the sound python3 with numpy + scipy (see audio.py).
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -46,6 +47,7 @@ const out = path.resolve(arg('out', path.join(here, '../../media/videos/liftme-o
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
 const probe = await openPage();
 const DURATION = await probe.evaluate(() => window.T_END), TOTAL = Math.round(FPS * DURATION);
+const cue = await probe.evaluate(() => window.AUDIO_EVENTS);
 await probe.context().close();
 const workers = Math.max(1, Math.min(os.cpus().length, 4));
 console.log(`rendering ${TOTAL} frames with ${workers} workers -> ${tmp}`);
@@ -62,9 +64,24 @@ await Promise.all(Array.from({ length: workers }, async (_, w) => {
 await browser.close();
 
 fs.mkdirSync(path.dirname(out), { recursive: true });
-const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'),
+const silent = path.join(tmp, 'silent.mp4');
+const enc = spawnSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'),
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(FPS),
-  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-an', out], { stdio: 'inherit' });
-if (r.status !== 0) { console.error('ffmpeg failed'); process.exit(1); }
+  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-an', silent], { stdio: 'inherit' });
+if (enc.status !== 0) { console.error('ffmpeg failed'); process.exit(1); }
+
+let withAudio = false;
+if (!process.argv.includes('--silent')) {
+  const cueFile = path.join(tmp, 'events.json'), wav = path.join(tmp, 'audio.wav');
+  fs.writeFileSync(cueFile, JSON.stringify(cue));
+  const snd = spawnSync('python3', [path.join(here, 'audio.py'), cueFile, wav], { stdio: 'inherit' });
+  if (snd.status === 0) {
+    const mux = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
+      '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', out], { stdio: 'inherit' });
+    withAudio = mux.status === 0;
+  }
+  if (!withAudio) console.error('audio step failed, writing a silent video instead (need python3 with numpy + scipy)');
+}
+if (!withAudio) fs.copyFileSync(silent, out);
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log('wrote', out);
+console.log('wrote', out, withAudio ? '(with sound)' : '(silent)');

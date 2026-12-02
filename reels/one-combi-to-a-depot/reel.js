@@ -281,7 +281,7 @@ const WUP = T.up.map(W);
 /* combi centre x (stage coords) over time, scale, and the second combi's arrival */
 const x1 = t => (t < 1 ? 540 - 760 * (1 - eo3(t)) : 540) + 202 * eio(prog(t, Tm(24.9), Tm(25.9)));
 const s1 = t => lerp(1.0, .78, eio(prog(t, Tm(24.9), Tm(25.9))));
-const x2 = t => lerp(-330, 280, eo3(prog(t, Tm(25.05), Tm(26.45))));
+const x2 = t => lerp(-330, 280, eo3(prog(t, Tm(25.05), Tm(26.5))));
 
 function drawCombi(c, p, t, o) {
   /* o: {x, s, paint, band, badge, sign, pin, rack, heads, heart, rotDist, speed, idle} */
@@ -313,7 +313,7 @@ function drawCombi(c, p, t, o) {
 }
 
 function drawBursts(t) {
-  const times = [T.up[0], T.up[1], T.up[2], T.up[3], Tm(26.45)];
+  const times = [T.up[0], T.up[1], T.up[2], T.up[3], Tm(26.5)];
   times.forEach((t0, k) => {
     const g = $('#bu' + k), p = (t - t0) / .95;
     if (p < 0 || p > 1) { g.style.display = 'none'; return; }
@@ -584,6 +584,41 @@ function seek(t) {
   drawBursts(t);
 }
 
+/* ------------------------------------------------------------------ audio cue sheet (read by render.mjs -> audio.py) */
+function audioEvents() {
+  const E = [], add = (t, k, v) => E.push({ t: +t.toFixed(3), k, v: v == null ? 0 : v });
+  /* hook: group chat */
+  MSG.forEach((m, i) => add(m.t, m.me ? 'send' : 'ping', i));
+  /* scene changes */
+  [T.s1[0], T.split, T.s2[0], T.s3[0], T.s4[0], T.s5[0]].forEach(t => add(t, 'whoosh'));
+  [T.s1[0], T.s2[0], T.s3[0], T.s4[0]].forEach(t => add(t + .1, 'pop'));
+  /* Move 1, beat A */
+  for (let i = 0; i < 24; i++) add(3.9 + i / 24 * 1.1, 'tick', i);
+  add(4.2, 'swish', 1.15); add(5.25, 'swish', .6);
+  add(3.45, 'pop-s'); add(5.1, 'pop-big'); [5.35, 5.65, 5.95].forEach(t => add(t, 'pop-s'));
+  T.up.forEach((t, i) => add(t, 'chime', i));
+  /* Move 1, beat B: three example brands */
+  [0, 1, 2].forEach(i => { add(T.split + .25 + i * .22, 'pop-s'); add(T.split + .35 + i * .3, 'pop'); add(T.split + .55 + i * .3, 'drive', i); add(T.split + .95 + i * .3, 'pop-s'); });
+  /* Move 2 */
+  add(Tm(9.55), 'pop'); for (let i = 0; i < 5; i++) add(Tm(10.0 + i * .12), 'mallet', i);
+  add(Tm(10.85), 'pop'); add(Tm(11.35), 'check'); add(Tm(11.8), 'check');
+  add(Tm(12.45), 'pop'); add(Tm(12.95), 'shimmer', Tm(13.7) - Tm(12.95)); add(Tm(13.65), 'ding'); add(Tm(13.75), 'drop');
+  /* Move 3 */
+  add(Tm(15.7), 'pop'); add(Tm(16.05), 'click'); add(Tm(16.3), 'send'); add(Tm(16.75), 'pop'); add(Tm(16.85), 'notif');
+  add(Tm(17.9), 'click'); add(Tm(18.1), 'success'); add(Tm(17.8), 'sun'); add(Tm(18.5), 'thud', 0); add(Tm(18.65), 'thud', 1);
+  /* Move 4 */
+  add(Tm(20.55), 'pop'); add(Tm(20.85), 'pop'); add(Tm(21.15), 'pop');
+  add(Tm(23.0), 'click'); add(Tm(23.12), 'ring');
+  for (let i = 0; i < 5; i++) add(Tm(23.35 + i * .13) + .15, 'pop-s');
+  add(Tm(23.9) + .2, 'pop');
+  /* close */
+  add(T.s5[0] + .1, 'pop'); add(T.s5[0] + .4, 'pop-s'); add(T.s5[0] + .75, 'pop-big');
+  add(Tm(25.05), 'arrive'); add(Tm(26.5), 'horn'); add(Tm(26.5), 'chime', 4);
+  /* road ambience envelope */
+  add(3.0, 'road-on'); add(Tm(24.6), 'road-off', Tm(26.4) - Tm(24.6));
+  return { end: T.end, events: E.sort((a, b) => a.t - b.t) };
+}
+
 /* ------------------------------------------------------------------ boot */
 const q = new URLSearchParams(location.search);
 const rendering = q.has('render');
@@ -596,7 +631,7 @@ function fit() {
 window.addEventListener('resize', fit); fit();
 function boot() {
   measure();
-  window.seek = seek; window.T_END = T.end;
+  window.seek = seek; window.T_END = T.end; window.AUDIO_EVENTS = audioEvents();
   if (q.has('t')) { seek(parseFloat(q.get('t'))); }
   else if (!rendering) { const t0 = performance.now(); (function loop() { seek(((performance.now() - t0) / 1000) % T.end); requestAnimationFrame(loop); })(); }
   else seek(0);
