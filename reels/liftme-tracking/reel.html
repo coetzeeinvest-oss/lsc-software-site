@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LiftMe tracking reel</title>
+<style>
+@font-face{font-family:'Outfit';font-weight:600;src:url(vendor/outfit-600.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-weight:700;src:url(vendor/outfit-700.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:500;src:url(vendor/figtree-500.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:600;src:url(vendor/figtree-600.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:700;src:url(vendor/figtree-700.woff2) format('woff2')}
+
+:root{
+  --navy:#023EBA; --navy-700:#03045E; --navy-600:#032B7A; --navy-500:#4C74D6;
+  --amber:#FBB02D; --amber-mid:#F7C463; --amber-deep:#E09B1C; --amber-light:#FFF1D6;
+  --cream:#FDFCF8; --text:#0E1A3A; --text-2:#2C3858; --text-3:#57617C;
+  --display:'Outfit',system-ui,sans-serif; --body:'Figtree',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#03045E;font-family:var(--body);-webkit-font-smoothing:antialiased}
+canvas#world{position:absolute;left:0;top:0;width:1080px;height:1920px}
+
+/* ---------- captions ---------- */
+.cap{position:absolute;left:0;width:1080px;text-align:center;font-family:var(--display);font-weight:700;color:#fff;
+  font-size:120px;line-height:1.04;letter-spacing:-2.5px;text-shadow:0 6px 40px rgba(1,1,40,.65);pointer-events:none}
+.cap .ln{display:block;will-change:transform,opacity}
+.cap .am{color:var(--amber)}
+#cap1{top:330px}
+#cap2{top:330px}
+
+/* ---------- chip that follows the marker ---------- */
+#chip{position:absolute;left:0;top:0;display:flex;align-items:center;gap:14px;height:68px;padding:0 28px 0 22px;border-radius:34px;
+  background:rgba(3,4,94,.86);border:2.5px solid rgba(251,176,45,.9);color:#fff;font:700 29px/1 var(--body);letter-spacing:.2px;white-space:nowrap;
+  box-shadow:0 10px 40px rgba(0,0,40,.5),0 0 40px rgba(251,176,45,.18);opacity:0}
+#chip .dot{width:16px;height:16px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 0 rgba(251,176,45,.7)}
+#chip.locked{background:var(--amber);color:var(--navy-700);border-color:#fff}
+#chip.locked .dot{background:var(--navy-700)}
+
+/* ---------- phone layer (revealed through an iris) ---------- */
+#phoneLayer{position:absolute;left:0;top:0;width:1080px;height:1920px;visibility:hidden}
+#bg2{position:absolute;inset:0;background:
+  radial-gradient(900px 760px at 50% 68%,rgba(251,176,45,.20),rgba(251,176,45,0) 70%),
+  radial-gradient(1300px 1000px at 50% 100%,rgba(2,62,186,.75),rgba(2,62,186,0) 70%),
+  linear-gradient(180deg,#03045E 0%,#02033F 100%)}
+#grid{position:absolute;inset:-130px 0 0 -130px;width:1340px;height:2200px;opacity:.55;
+  background-image:linear-gradient(rgba(76,116,214,.16) 2px,transparent 2px),linear-gradient(90deg,rgba(76,116,214,.16) 2px,transparent 2px);
+  background-size:130px 130px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 55%,#000 15%,transparent 78%);mask-image:radial-gradient(ellipse at 50% 55%,#000 15%,transparent 78%)}
+#irisRing{position:absolute;border-radius:50%;border:9px solid #fff;box-shadow:0 0 60px 14px rgba(251,176,45,.85),inset 0 0 40px rgba(251,176,45,.6);visibility:hidden;pointer-events:none;z-index:50}
+
+#phoneWrap{position:absolute;left:210px;top:620px;width:660px;height:1430px;transform-origin:330px 0;will-change:transform}
+#phone{position:absolute;inset:0;border-radius:112px;background:linear-gradient(160deg,#1A2466 0%,#080C3A 45%,#0B1042 100%);
+  box-shadow:0 0 0 3px #2B3A95,inset 0 0 0 2px rgba(255,255,255,.12),0 70px 140px rgba(0,0,30,.65),0 0 200px rgba(251,176,45,.20)}
+#phone:before{content:"";position:absolute;right:-9px;top:300px;width:7px;height:150px;border-radius:4px;background:#2B3A95}
+#phone:after{content:"";position:absolute;left:-9px;top:250px;width:7px;height:90px;border-radius:4px;background:#2B3A95;box-shadow:0 120px 0 #2B3A95}
+#screen{position:absolute;left:14px;top:14px;width:632px;height:1402px;border-radius:98px;overflow:hidden;background:#C9EEF6}
+#ui{position:absolute;left:0;top:0;width:400px;height:887px;transform:scale(1.58);transform-origin:0 0;
+  background:linear-gradient(180deg,#F3FBFF 0,#CFF0F8 200px,#BFE8F4 100%);font-family:var(--body);color:var(--text)}
+
+/* status bar + island */
+.sb{position:absolute;left:0;right:0;top:0;height:46px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0 34px;font:700 15px var(--body);color:#0E1A3A}
+.sb svg{display:block}
+.island{position:absolute;left:50%;top:11px;width:100px;height:29px;margin-left:-50px;border-radius:15px;background:#05061F;z-index:5}
+
+/* app header */
+.hd{position:absolute;left:16px;right:16px;top:54px;height:44px;display:flex;align-items:center;gap:10px}
+.btn{width:40px;height:40px;border-radius:12px;border:1.5px solid #A8DBF0;background:rgba(255,255,255,.72);display:flex;align-items:center;justify-content:center;position:relative}
+.hd .brand{display:flex;align-items:center;gap:7px;font:700 21px var(--display);color:#0A1A5E;letter-spacing:-.3px}
+.hd .brand img{width:26px;height:26px;display:block}
+.hd .sp{flex:1}
+.hd .red{position:absolute;right:8px;top:8px;width:8px;height:8px;border-radius:50%;background:#F0443C;border:1.5px solid #fff}
+
+.ttl{position:absolute;left:16px;top:112px;font:700 31px/1 var(--display);letter-spacing:-.4px;color:var(--navy)}
+.ttl span{color:var(--amber-deep)}
+.sub{position:absolute;left:16px;right:20px;top:152px;font:500 13.5px/1.38 var(--body);color:var(--text-2)}
+
+#mapcard{position:absolute;left:16px;top:216px;width:368px;height:500px;border-radius:22px;overflow:hidden;background:#F2EFE6;
+  box-shadow:0 10px 26px -10px rgba(14,26,58,.35),0 0 0 1px rgba(14,26,58,.06)}
+#appmap{position:absolute;left:0;top:0;width:368px;height:500px}
+.zoom{position:absolute;left:10px;top:10px;width:30px;border-radius:6px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.18);overflow:hidden}
+.zoom div{height:30px;display:flex;align-items:center;justify-content:center;font:700 20px var(--body);color:#222}
+.zoom div+div{border-top:1px solid #ccc}
+
+/* trip sheet */
+#sheet{position:absolute;left:28px;top:520px;width:344px;height:184px;border-radius:22px;background:#fff;padding:14px 16px 0;
+  box-shadow:0 18px 40px -12px rgba(14,26,58,.45),0 0 0 1px rgba(14,26,58,.05);will-change:transform}
+.s1{display:flex;align-items:center;gap:11px}
+.avatar{width:42px;height:42px;border-radius:14px;background:#FFE3A6;display:flex;align-items:center;justify-content:center;flex:none}
+.names{flex:1;min-width:0}
+.child{font:700 18px/1.15 var(--display);color:var(--navy);letter-spacing:-.2px}
+.school{font:500 11.5px/1.3 var(--body);color:var(--text-3);margin-top:2px;white-space:nowrap}
+.pill{font:700 11px var(--body);padding:5px 10px;border-radius:999px;background:#E3ECFF;color:var(--navy);white-space:nowrap}
+.track{position:relative;height:62px;margin-top:12px}
+.track .rail{position:absolute;left:12.5%;right:12.5%;top:13px;height:5px;border-radius:3px;background:#D6E4F4}
+.track .fill{position:absolute;left:12.5%;top:13px;height:5px;border-radius:3px;background:var(--amber);width:0}
+.track .col{position:absolute;top:0;width:25%;text-align:center}
+.track .col .n{width:22px;height:22px;margin:3px auto 0;border-radius:50%;background:#fff;border:3px solid #CBDCF0;position:relative;z-index:2}
+.track .col.done .n{background:var(--amber);border-color:var(--amber)}
+.track .col .lb{margin-top:7px;font:600 10.5px/1.15 var(--body);color:#8A94B0}
+.track .col.done .lb,.track .col.act .lb{color:var(--navy);font-weight:700}
+.track .col.done .n:after{content:"";position:absolute;left:4.5px;top:2px;width:5px;height:9px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(40deg)}
+#tip{position:absolute;top:-3px;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--amber),0 4px 12px rgba(0,0,0,.25);z-index:4;display:flex;align-items:center;justify-content:center}
+#tip img{width:28px;height:28px;display:block}
+.s3{display:flex;justify-content:space-between;align-items:center;margin-top:1px;font:600 12.5px var(--body);color:var(--text-2)}
+.s3 .d{display:flex;align-items:center;gap:7px}
+.s3 .e{color:var(--navy);font-weight:700}
+
+/* iOS-style notification */
+#toast{position:absolute;left:12px;top:50px;width:376px;border-radius:24px;padding:12px 14px;display:flex;gap:11px;align-items:center;
+  background:rgba(255,255,255,.94);box-shadow:0 18px 40px -10px rgba(0,0,50,.45),0 0 0 1px rgba(0,0,0,.05);z-index:9;opacity:0}
+#toast img{width:42px;height:42px;border-radius:50%;flex:none;display:block}
+#toast .t1{display:flex;justify-content:space-between;font:700 12.5px var(--body);color:#0E1A3A}
+#toast .t1 span{color:#7A8299;font-weight:500}
+#toast .t2{font:600 14px/1.25 var(--body);color:#1B2750;margin-top:2px}
+
+/* headline */
+#headline{position:absolute;left:0;width:1080px;top:262px;text-align:center;font:700 108px/1.02 var(--display);letter-spacing:-2.5px;color:#fff;text-shadow:0 6px 40px rgba(1,1,40,.6)}
+#headline .ln{display:block}
+#headline .am{color:var(--amber)}
+
+/* end card */
+#end{position:absolute;inset:0;text-align:center}
+#end .logo{position:absolute;left:390px;top:520px;width:300px;height:300px}
+#end .logo img{position:absolute;inset:0;width:300px;height:300px;border-radius:50%;box-shadow:0 0 90px 10px rgba(251,176,45,.45)}
+#end .ring{position:absolute;left:390px;top:520px;width:300px;height:300px;border-radius:50%;border:4px solid rgba(251,176,45,.8)}
+#end .word{position:absolute;left:0;width:1080px;top:850px;font:700 178px/1 var(--display);letter-spacing:-5px;color:#fff}
+#end .by{position:absolute;left:0;width:1080px;top:1050px;font:700 32px/1 var(--body);letter-spacing:.34em;color:var(--amber-mid);padding-left:.34em}
+#end .rule{position:absolute;left:490px;width:100px;top:1135px;height:5px;border-radius:3px;background:var(--amber)}
+#end .tag{position:absolute;left:100px;width:880px;top:1200px;font:600 60px/1.18 var(--body);color:#D7DFF8}
+#end .url{position:absolute;left:0;width:1080px;top:1420px;font:700 100px/1 var(--display);letter-spacing:-2px;color:#fff}
+#end .url span{color:var(--amber)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="world" width="1080" height="1920"></canvas>
+
+  <div class="cap" id="cap1"><span class="ln">Where is it</span><span class="ln am">right now?</span></div>
+  <div class="cap" id="cap2"><span class="ln">LiftMe <span class="am">knows.</span></span></div>
+  <div id="chip"><span class="dot"></span><span id="chipTxt">Unknown vehicle</span></div>
+
+  <div id="phoneLayer">
+    <div id="bg2"></div>
+    <div id="grid"></div>
+    <div id="phoneWrap">
+      <div id="phone"><div id="screen"><div id="ui">
+        <div class="sb"><span>7:02</span><span style="display:flex;gap:6px;align-items:center">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#0E1A3A"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#0E1A3A"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#0E1A3A"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#0E1A3A"/></svg>
+          <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8.5.5C5.8.5 3.3 1.5 1.4 3.4l1.1 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.1-1.2a7 7 0 0 0-9.4 0L3.9 7c1-.9 2.2-1.4 3.6-1.4Zm0 3.3c-.7 0-1.3.3-1.8.7l1.8 1.9 1.8-1.9c-.5-.4-1.1-.7-1.8-.7Z" fill="#0E1A3A"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="#0E1A3A" opacity=".45"/><rect x="2" y="2" width="17" height="9" rx="2" fill="#0E1A3A"/><rect x="24" y="4.5" width="2.5" height="4" rx="1" fill="#0E1A3A" opacity=".5"/></svg>
+        </span></div>
+        <div class="island"></div>
+        <div class="hd">
+          <div class="btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B3A9E" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+          <div class="brand"><img src="logo.svg" alt="">LiftMe</div>
+          <div class="sp"></div>
+          <div class="btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B3A9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></div>
+          <div class="btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B3A9E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><i class="red"></i></div>
+        </div>
+        <div class="ttl">Live <span>Tracking</span></div>
+        <div class="sub">Your driver appears here once they start your child's trip, and stays visible until it's done — not all day.</div>
+
+        <div id="mapcard">
+          <canvas id="appmap" width="736" height="1000"></canvas>
+          <div class="zoom"><div>+</div><div>−</div></div>
+        </div>
+
+        <div id="sheet">
+          <div class="s1">
+            <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="#E09B1C"><circle cx="12" cy="5" r="3"/><path d="M12 9c-2.4 0-4 1.2-4 3v3h1.8v6h4.4v-6H16v-3c0-1.8-1.6-3-4-3z"/></svg></div>
+            <div class="names"><div class="child">John Peterson</div><div class="school">Seabreeze Primary School · Grade 7</div></div>
+            <div class="pill">To School</div>
+          </div>
+          <div class="track">
+            <div class="rail"></div><div class="fill" id="fill"></div>
+            <div class="col" style="left:0" id="c0"><div class="n"></div><div class="lb">Scheduled</div></div>
+            <div class="col" style="left:25%" id="c1"><div class="n"></div><div class="lb">En Route</div></div>
+            <div class="col" style="left:50%" id="c2"><div class="n"></div><div class="lb">Picked Up</div></div>
+            <div class="col" style="left:75%" id="c3"><div class="n"></div><div class="lb">Dropped Off</div></div>
+            <div id="tip"><img src="logo.svg" alt=""></div>
+          </div>
+          <div class="s3">
+            <div class="d"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57617C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.5-1.4 1.5-2 2.5-2s2 .6 2.5 2M14 10h4M14 13.5h3"/></svg>Thabo Dlamini</div>
+            <div class="e" id="eta">Pickup 07:05</div>
+          </div>
+        </div>
+
+        <div id="toast"><img src="logo.svg" alt=""><div style="flex:1"><div class="t1">LiftMe <span>now</span></div><div class="t2">John has been picked up by Thabo&nbsp;✓</div></div></div>
+      </div></div></div>
+    </div>
+
+    <div id="headline"><span class="ln">Now you don't</span><span class="ln">have to <span class="am">ask.</span></span></div>
+
+    <div id="end">
+      <div class="ring" id="ring1"></div><div class="ring" id="ring2"></div>
+      <div class="logo" id="elogo"><img src="logo.svg" alt=""></div>
+      <div class="word" id="eword">LiftMe</div>
+      <div class="by" id="eby">BY LSC SOFTWARE</div>
+      <div class="rule" id="erule"></div>
+      <div class="tag" id="etag">Keep every family<br>on your route.</div>
+      <div class="url" id="eurl">liftme<span>.co.za</span></div>
+    </div>
+  </div>
+  <div id="irisRing"></div>
+</div>
+
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="vendor/land.js"></script>
+<script src="world.js"></script>
+<script src="ui.js"></script>
+<script>
+// ---------------------------------------------------------------- main
+const logoImg = new Image(); logoImg.src = 'logo.svg';
+window.ready = (async () => {
+  await Promise.all([
+    document.fonts.load('700 100px Outfit'), document.fonts.load('600 40px Outfit'),
+    document.fonts.load('500 20px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 20px Figtree'),
+    logoImg.decode(),
+  ]);
+  await document.fonts.ready;
+  window.seek(0);
+  return true;
+})();
+
+window.seek = function (t) {
+  renderWorldBlur(t);
+  updateOverlays(t);
+  updatePhone(t);
+};
+</script>
+</body>
+</html>
