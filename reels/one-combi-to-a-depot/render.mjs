@@ -1,0 +1,67 @@
+// Renders the reel to an mp4.
+//   node render.mjs                      full render -> ../../media/videos/liftme-one-combi-to-a-depot.mp4
+//   node render.mjs --stills 1.5,6,12    save PNG stills of those times (seconds) into ./stills
+//   node render.mjs --out some.mp4       custom output path
+// Needs: node, playwright (+ chromium) and ffmpeg on the PATH.
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : d; };
+const FPS = 30, DURATION = 28, TOTAL = FPS * DURATION;
+const url = pathToFileURL(path.join(here, 'index.html')).href + '?render=1';
+
+const browser = await chromium.launch({ args: ['--force-device-scale-factor=1', '--disable-gpu-vsync'] });
+async function openPage() {
+  const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => { console.error('page error:', e.message); });
+  page.on('console', m => { if (m.type() === 'error') console.error('console error:', m.text()); });
+  await page.goto(url);
+  await page.waitForFunction('window.READY === true');
+  return page;
+}
+
+const stills = arg('stills');
+if (stills) {
+  const dir = path.join(here, 'stills'); fs.mkdirSync(dir, { recursive: true });
+  const page = await openPage();
+  for (const s of stills.split(',')) {
+    const t = parseFloat(s);
+    await page.evaluate(x => window.seek(x), t);
+    await page.screenshot({ path: path.join(dir, 't' + t.toFixed(2).padStart(5, '0') + '.png') });
+  }
+  await browser.close();
+  process.exit(0);
+}
+
+const out = path.resolve(arg('out', path.join(here, '../../media/videos/liftme-one-combi-to-a-depot.mp4')));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
+const workers = Math.max(1, Math.min(os.cpus().length, 4));
+console.log(`rendering ${TOTAL} frames with ${workers} workers -> ${tmp}`);
+
+let done = 0; const t0 = Date.now();
+await Promise.all(Array.from({ length: workers }, async (_, w) => {
+  const page = await openPage();
+  for (let i = w; i < TOTAL; i += workers) {
+    await page.evaluate(x => window.seek(x), i / FPS);
+    await page.screenshot({ path: path.join(tmp, 'f' + String(i).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 96 });
+    if (++done % 60 === 0) console.log(`  ${done}/${TOTAL}  (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+  }
+}));
+await browser.close();
+
+fs.mkdirSync(path.dirname(out), { recursive: true });
+const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'),
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(FPS),
+  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-an', out], { stdio: 'inherit' });
+if (r.status !== 0) { console.error('ffmpeg failed'); process.exit(1); }
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('wrote', out);
